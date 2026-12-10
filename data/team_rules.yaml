@@ -1,0 +1,78 @@
+# Reconstructed directly from the exact keys read by tooling/inferentienet/routing.py
+# Values match your team's earlier RULES_YAML (team-v1.3).
+
+# Classification & sizing
+critical_use_cases:
+  - handhaving-chat
+  - handhaving-analyse
+
+standard_tokens_out:
+  zoeken: 0
+  classificeren: 20
+  samenvatten: 600
+  chat: 400
+  vertalen: 2000
+  analyse: 1500
+
+safety_factor: 1.5
+
+# Receiving protection, freshness, fairness & continuity
+partner_limit: 0.85
+soft_limit: 0.60
+status_stale_s: 120
+per_guest_cap: 0.50
+continuity_below: 0.50
+
+emergency:
+  partner_limit: 0.95
+  max_hours: 4
+
+protection:
+  slots: 4
+  factor: 1.2
+
+# Deterministic routing cost score (lower = better)
+switching_toll_s: 5
+late_penalty: 10
+
+sovereignty:
+  federatie: 0.1
+  onderzoek: 0.3
+  commercieel: 1.0
+
+weights:
+  kritiek:
+    time: 3.0
+    load: 0.5
+    money: 0.1
+    sovereignty: 0.2
+  interactief:
+    time: 1.0
+    load: 1.0
+    money: 0.5
+    sovereignty: 0.5
+  batch:
+    time: 0.2
+    load: 1.0
+    money: 1.0
+    sovereignty: 0.5
+
+# Scarcity ladder & batch slack
+batch_margin_s: 3600
+smaller_model:
+  groot: middel
+  middel: klein
+downsize_tasks: [chat, vertalen, samenvatten]
+defer_tasks: [classificeren, samenvatten]
+defer_deadline_s: 28800
+
+# Settlement pricing (charge function)
+calibration_k: 1.07
+time_of_use:
+  peak_from: 7
+  peak_to: 19
+  peak: 1.10
+  off_peak: 0.68
+peak_surcharge:
+  at_or_above: 0.85
+  rate: 0.25

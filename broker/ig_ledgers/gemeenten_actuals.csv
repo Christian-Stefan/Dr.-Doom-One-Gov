@@ -1,0 +1,2 @@
+request_id,origin_org,priority,job_type,data_class,outcome,executed_at,from_time,till_time,duration_s,gpu_s,cost_eur,rule_applied
+IG-1,gemeenten,interactief,chat,vertrouwelijk,REROUTED_FEDERATION,uvo-rc1,10:29:14,10:29:14,0.241,0.241,0.000132,"Lowest deterministic cost score: uvo-rc1 (score=0.637, est. charge=EUR 0.0001)."

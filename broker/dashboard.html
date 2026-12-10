@@ -1,0 +1,1546 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>OneGov #3 — Federated Inference Network (Broker 1 &amp; Broker 2)</title>
+<style>
+  :root {
+    --bg: #f4f5f7;
+    --card: #ffffff;
+    --ink: #1f2937;
+    --muted: #6b7280;
+    --border: #d1d5db;
+
+    /* Exact topology palette matching team diagram */
+    --fed-bg: #e7b5b1;
+    --fed-border: #991b1b;
+    --col-bg: #dfbb7a;
+    --col-border: #a16207;
+    --ig-bg: #b8e3bf;
+    --ig-border: #15803d;
+    --b1-bg: #c6d6ee;
+    --b1-border: #1d4ed8;
+    --b2-bg: #d8c8f0;
+    --b2-border: #6d28d9;
+    --ext-bg: #cce7d4;
+    --ext-border: #0f766e;
+
+    --ok: #15803d;
+    --warn: #b45309;
+    --danger: #b91c1c;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  header {
+    background: #111827;
+    color: #fff;
+    padding: 11px 18px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    flex-wrap: wrap;
+  }
+  header h1 { margin: 0; font-size: 16.5px; font-weight: 600; }
+  .header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    letter-spacing: 0.3px;
+  }
+  .pill-sim { background: #fef3c7; color: #92400e; }
+  .pill-live { background: #dcfce7; color: #166534; }
+  .pill-off { background: #fee2e2; color: #991b1b; }
+  .pill-b2 { background: #ede9fe; color: #5b21b6; }
+
+  .clock-toggle {
+    display: inline-flex;
+    background: #1f2937;
+    border: 1px solid #374151;
+    border-radius: 999px;
+    padding: 2px;
+    gap: 2px;
+  }
+  .clock-btn {
+    border: none;
+    background: transparent;
+    color: #cbd5e1;
+    font-size: 11px;
+    font-weight: 700;
+    padding: 4px 9px;
+    border-radius: 999px;
+    cursor: pointer;
+  }
+  .clock-btn.active { background: #3b82f6; color: #fff; }
+
+  main {
+    display: grid;
+    grid-template-columns: minmax(0, 1.65fr) minmax(0, 0.95fr);
+    gap: 14px;
+    padding: 14px 18px;
+    max-width: 1580px;
+    margin: 0 auto;
+    align-items: start;
+  }
+  @media (max-width: 1180px) {
+    main { grid-template-columns: 1fr; }
+  }
+
+  .panel {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 13px 15px;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+    min-width: 0;
+  }
+  .panel h2 {
+    margin: 0 0 10px 0;
+    font-size: 13px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #374151;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+
+  .route-chip {
+    font-size: 11.5px;
+    font-weight: 600;
+    text-transform: none;
+    letter-spacing: 0;
+    padding: 3px 9px;
+    border-radius: 6px;
+    background: #eff6ff;
+    color: #1e40af;
+    border: 1px solid #bfdbfe;
+  }
+
+  /* Outer Topology Stage: Federation (left) + Outside Compute (right) */
+  .topo-stage {
+    position: relative;
+    display: grid;
+    grid-template-columns: minmax(0, 3.1fr) minmax(175px, 1fr);
+    gap: 36px;
+    align-items: stretch;
+    padding: 4px 2px;
+  }
+  #arrows-svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    pointer-events: none;
+    z-index: 6;
+  }
+  @keyframes dashFlow { to { stroke-dashoffset: -24; } }
+  .p2p-dash { animation: dashFlow 0.9s linear infinite; }
+
+  /* Federation Box */
+  .federation-box {
+    position: relative;
+    background: var(--fed-bg);
+    border: 2.5px dashed var(--fed-border);
+    border-radius: 10px;
+    padding: 16px 14px 36px 14px;
+    min-width: 0;
+  }
+  .fed-label {
+    position: absolute;
+    bottom: 8px;
+    left: 16px;
+    font-size: 14px;
+    font-weight: 700;
+    color: #7f1d1d;
+  }
+
+  .topo-row-top {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: minmax(0, 1.05fr) minmax(0, 1.15fr) minmax(0, 0.95fr);
+    gap: 34px;
+    align-items: stretch;
+    margin-bottom: 62px;
+  }
+  .topo-row-bottom {
+    position: relative;
+    z-index: 3;
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 12px;
+    align-items: stretch;
+  }
+
+  .column-box {
+    background: var(--col-bg);
+    border: 2px dashed var(--col-border);
+    border-radius: 8px;
+    padding: 7px 7px 4px 7px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+    transition: box-shadow 0.25s ease;
+  }
+  .column-box.flash-blocked { box-shadow: 0 0 0 4px #dc2626; }
+  .column-box.flash-winner  { box-shadow: 0 0 0 4px #15803d; }
+  .column-footer { text-align: center; font-size: 11px; font-weight: 700; color: #78350f; }
+
+  .ig-node {
+    background: var(--ig-bg);
+    border: 2px solid var(--ig-border);
+    border-radius: 8px;
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+    height: 100%;
+  }
+  .ig-node.offline { background: #e5e7eb; border-color: #6b7280; opacity: 0.78; }
+  .ig-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 4px; }
+  .ig-title { font-weight: 700; font-size: 12px; color: #14532d; line-height: 1.2; }
+  .ig-sub { font-size: 10.5px; color: #374151; margin-top: 2px; }
+  .ig-badge {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 2px 5px;
+    border-radius: 999px;
+    background: #166534;
+    color: #fff;
+    flex-shrink: 0;
+  }
+  .ig-node.offline .ig-badge { background: #6b7280; }
+
+  .load-bar-wrap {
+    height: 7px;
+    background: rgba(255,255,255,0.82);
+    border-radius: 999px;
+    overflow: hidden;
+    border: 1px solid rgba(0,0,0,0.12);
+  }
+  .load-bar { height: 100%; width: 0%; background: var(--ok); transition: width 0.25s ease, background 0.25s ease; }
+  .load-meta { display: flex; justify-content: space-between; font-size: 11px; font-weight: 600; color: #1f2937; }
+  .slider-row { display: flex; align-items: center; }
+  .slider-row input[type="range"] { width: 100%; min-width: 0; accent-color: #1f2937; cursor: pointer; margin: 0; }
+
+  /* Broker 1 & Broker 2 */
+  .broker-node {
+    background: var(--b1-bg);
+    border: 2.5px solid var(--b1-border);
+    border-radius: 10px;
+    padding: 10px 11px;
+    box-shadow: 0 3px 8px rgba(29, 78, 216, 0.12);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .broker2-node {
+    background: var(--b2-bg);
+    border: 2.5px solid var(--b2-border);
+    border-radius: 10px;
+    padding: 10px 11px;
+    box-shadow: 0 3px 8px rgba(109, 40, 217, 0.12);
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 6px;
+    transition: box-shadow 0.25s ease;
+  }
+  .broker2-node.flash-b2 { box-shadow: 0 0 0 4px #7c3aed; }
+  .broker-head { display: flex; justify-content: space-between; align-items: center; gap: 4px; }
+  .broker-title { font-size: 14px; font-weight: 800; color: #1e3a8a; }
+  .broker2-node .broker-title { color: #4c1d95; }
+  .broker-desc { font-size: 11px; color: #1e293b; line-height: 1.35; margin: 0; }
+  .broker-stats {
+    display: flex;
+    justify-content: space-between;
+    gap: 6px;
+    font-size: 11px;
+    color: #1e3a8a;
+    background: rgba(255,255,255,0.68);
+    padding: 5px 7px;
+    border-radius: 6px;
+    flex-wrap: wrap;
+  }
+  .broker2-node .broker-stats { color: #4c1d95; }
+
+  /* Outside Federation Column (Commercial & Research Compute) */
+  .outside-col {
+    position: relative;
+    z-index: 3;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 16px;
+    padding: 12px 0 32px 0;
+  }
+  .outside-label {
+    font-size: 11px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: #0f766e;
+    text-align: center;
+    margin-bottom: -8px;
+  }
+  .ext-node {
+    background: var(--ext-bg);
+    border: 2px solid var(--ext-border);
+    border-radius: 10px;
+    padding: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    transition: box-shadow 0.25s ease, opacity 0.25s ease;
+  }
+  .ext-node.closed { background: #e5e7eb; border-color: #6b7280; opacity: 0.78; }
+  .ext-node.flash-winner { box-shadow: 0 0 0 4px #0f766e; }
+  .ext-title { font-weight: 700; font-size: 12.5px; color: #134e4a; }
+  .ext-tags { display: flex; flex-wrap: wrap; gap: 3px; }
+  .ext-tag {
+    font-size: 9.5px;
+    font-weight: 700;
+    padding: 1px 5px;
+    border-radius: 4px;
+    background: rgba(255,255,255,0.85);
+    color: #0f766e;
+    border: 1px solid rgba(15,118,110,0.28);
+  }
+
+  /* Dual Legend */
+  .legend-grid {
+    margin-top: 12px;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 10px;
+  }
+  @media (max-width: 720px) { .legend-grid { grid-template-columns: 1fr; } }
+  .legend-box {
+    background: #f9fafb;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 8px 10px;
+    font-size: 11px;
+    color: #374151;
+  }
+  .legend-box h3 { margin: 0 0 5px 0; font-size: 10.5px; text-transform: uppercase; letter-spacing: 0.4px; color: #111827; }
+  .legend-box ul { margin: 0; padding-left: 15px; display: flex; flex-direction: column; gap: 2.5px; }
+
+  /* Right Column */
+  .stack { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+  .scenario-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px; }
+  .scenario-card {
+    text-align: left;
+    background: #f8fafc;
+    border: 1px solid #cbd5e1;
+    border-radius: 8px;
+    padding: 8px 9px;
+    cursor: pointer;
+    transition: border-color 0.15s, background 0.15s;
+  }
+  .scenario-card:hover { background: #eff6ff; border-color: #1d4ed8; }
+  .scenario-card.b2-card { background: #faf5ff; border-color: #d8b4fe; }
+  .scenario-card.b2-card:hover { background: #f3e8ff; border-color: #7c3aed; }
+  .sc-title { font-size: 12px; font-weight: 700; color: #0f172a; display: block; }
+  .sc-desc { font-size: 10.5px; color: #475569; display: block; margin-top: 2px; line-height: 1.3; }
+
+  details.manual-widget {
+    margin-top: 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: #f9fafb;
+  }
+  details.manual-widget summary {
+    padding: 8px 11px;
+    font-size: 12px;
+    font-weight: 700;
+    color: #1e3a8a;
+    cursor: pointer;
+    user-select: none;
+    list-style: none;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  details.manual-widget summary::after { content: "Expand ▾"; font-size: 11px; color: #6b7280; font-weight: 600; }
+  details.manual-widget[open] summary::after { content: "Hide ▴"; }
+  details.manual-widget[open] summary { border-bottom: 1px solid var(--border); }
+  .manual-body { padding: 10px 11px 11px 11px; }
+
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 7px 9px; }
+  label { display: flex; flex-direction: column; font-size: 11px; font-weight: 600; color: #374151; gap: 3px; }
+  select, input[type="text"] {
+    padding: 6px 7px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 12px;
+    background: #fff;
+    width: 100%;
+  }
+  .full-row { grid-column: 1 / -1; }
+
+  .btn { border: none; border-radius: 6px; padding: 6px 10px; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .btn-primary { background: #1d4ed8; color: #fff; }
+  .btn-primary:hover { background: #1e40af; }
+  .btn-secondary { background: #0f766e; color: #fff; }
+  .btn-secondary:hover { background: #115e59; }
+  .btn-ghost { background: #e5e7eb; color: #111827; }
+  .btn-ghost:hover { background: #d1d5db; }
+
+  .toast {
+    margin-top: 8px;
+    padding: 7px 9px;
+    border-radius: 6px;
+    font-size: 11.5px;
+    display: none;
+    line-height: 1.35;
+  }
+  .toast.ok   { display: block; background: #dcfce7; color: #14532d; border: 1px solid #86efac; }
+  .toast.err  { display: block; background: #fee2e2; color: #7f1d1d; border: 1px solid #fca5a5; }
+  .toast.info { display: block; background: #dbeafe; color: #1e3a8a; border: 1px solid #93c5fd; }
+  .toast.ext  { display: block; background: #f3e8ff; color: #581c87; border: 1px solid #d8b4fe; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 11.5px; }
+  th, td { text-align: left; padding: 5px; border-bottom: 1px solid #e5e7eb; }
+  th { font-size: 10.5px; color: var(--muted); text-transform: uppercase; }
+
+  .log-list { display: flex; flex-direction: column; gap: 7px; max-height: 240px; overflow-y: auto; }
+  .log-item {
+    border: 1px solid var(--border);
+    border-left: 4px solid #1d4ed8;
+    border-radius: 6px;
+    padding: 7px 9px;
+    font-size: 11.5px;
+    background: #fafafa;
+    line-height: 1.38;
+  }
+  .log-item.blocked    { border-left-color: #b91c1c; background: #fef2f2; }
+  .log-item.dispatched { border-left-color: #15803d; background: #f0fdf4; }
+  .log-item.external   { border-left-color: #7c3aed; background: #faf5ff; }
+  .log-item.deferred   { border-left-color: #b45309; background: #fffbeb; }
+  .log-item.local      { border-left-color: #0284c7; background: #f0f9ff; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 10.5px; color: #374151; }
+  .column-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding: 0 3px;
+    font-size: 11px;
+    font-weight: 700;
+    color: #78350f;
+  }
+  .db-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 3px;
+    background: rgba(255,255,255,0.82);
+    border: 1px solid #a16207;
+    color: #78350f;
+    border-radius: 999px;
+    padding: 1px 6px;
+    font-size: 10px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .db-chip:hover { background: #fff; color: #1e3a8a; border-color: #1d4ed8; }
+
+  .modal-backdrop {
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.55);
+    display: none;
+    align-items: center;
+    justify-content: center;
+    z-index: 50;
+    padding: 16px;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal-card {
+    background: #fff;
+    border-radius: 10px;
+    max-width: 820px;
+    width: 100%;
+    max-height: 80vh;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 12px 32px rgba(0,0,0,0.25);
+    overflow: hidden;
+  }
+  .modal-head {
+    background: #111827;
+    color: #fff;
+    padding: 11px 15px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .modal-body { padding: 12px 15px; overflow-y: auto; }
+  .modal-note {
+    font-size: 11.5px;
+    color: #1e3a8a;
+    background: #eff6ff;
+    border: 1px solid #bfdbfe;
+    border-radius: 6px;
+    padding: 7px 9px;
+    margin-bottom: 10px;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>OneGov #3 — Federated Inference Network (Broker 1 &amp; Broker 2)</h1>
+  <div class="header-right">
+    <div class="clock-toggle" title="Toggle simulated time of day (Research Compute opens at night)">
+      <button id="clk-day" class="clock-btn active" onclick="setHour(10)">Day 10:00</button>
+      <button id="clk-night" class="clock-btn" onclick="setHour(2)">Night 02:00</button>
+    </div>
+    <span class="pill pill-sim">SIMULATED MODELS &amp; TARIFFS (M1 / X4)</span>
+    <span id="broker-conn-pill" class="pill pill-off">CONNECTING...</span>
+    <button class="btn btn-ghost" onclick="resetDemo()">Reset Demo</button>
+  </div>
+</header>
+
+<main>
+  <!-- LEFT: Full Topology (Federation + Broker 1 + Broker 2 + Outside Commercial & Research) -->
+  <section class="panel">
+    <h2>
+      <span>Federated &amp; External Network Topology</span>
+      <span id="last-route-banner" class="route-chip">Ready — choose a scenario</span>
+    </h2>
+
+    <div id="topo-stage" class="topo-stage">
+      <svg id="arrows-svg"></svg>
+
+      <!-- INSIDE FEDERATION -->
+      <div class="federation-box">
+        <!-- Top Row: IG Gemeente | Broker 1 | Broker 2 -->
+        <div class="topo-row-top">
+          <div id="col-gemeenten" class="column-box">
+            <div id="ig-gemeenten" class="ig-node">
+              <div class="ig-head">
+                <div>
+                  <div class="ig-title">IG: Gemeente</div>
+                  <div class="ig-sub">small, embed</div>
+                </div>
+                <span id="badge-gemeenten" class="ig-badge">...</span>
+              </div>
+              <div class="load-bar-wrap"><div id="bar-gemeenten" class="load-bar"></div></div>
+              <div class="load-meta"><span id="util-gemeenten">Load: 0%</span></div>
+              <div class="slider-row">
+                <input id="slider-gemeenten" type="range" min="0" max="100" value="0"
+                       onchange="setLoad('gemeenten','gem-shared', this.value)" />
+              </div>
+            </div>
+            <div class="column-footer">
+  <span>Column</span>
+  <button class="db-chip" onclick="openIgDb('gemeenten')" title="IG: Gemeente local metadata DB (own jobs only)">
+    <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+    <span id="db-count-gemeenten">0</span>
+  </button>
+</div>
+          </div>
+
+          <div id="node-broker1" class="broker-node">
+            <div class="broker-head">
+              <span class="broker-title">Broker 1</span>
+              <span id="b1-state-pill" class="pill pill-live">IDLE</span>
+            </div>
+            <p class="broker-desc">
+              Scores <strong>metadata Q</strong> inside the federation; sends <strong>C</strong> to Broker 2 if full and allowed.
+            </p>
+            <div class="broker-stats">
+              <span id="b1-queue-stat">Queue: <strong>0</strong></span>
+              <span id="b1-cycle-stat">EUR <strong>0.0000</strong></span>
+            </div>
+            <button class="btn btn-primary" onclick="flushQueue()">Process Queued Jobs</button>
+          </div>
+
+          <div id="node-broker2" class="broker2-node">
+            <div class="broker-head">
+              <span class="broker-title">Broker 2</span>
+              <span class="pill pill-b2">OUTSIDE GATE</span>
+            </div>
+            <p class="broker-desc">
+              Checks <strong>C</strong> for contract breaches (never <code>vertrouwelijk</code>) &amp; returns optimal outside route <strong>A(b)</strong>.
+            </p>
+            <div class="broker-stats">
+              <span id="b2-cmd-stat">Commands (C): <strong>0</strong></span>
+              <span id="b2-clock-stat">10:00</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Bottom Row: Provincie | Ministerie | Belastingdienst -->
+        <div class="topo-row-bottom">
+          <div id="col-provincie" class="column-box">
+            <div id="ig-provincie" class="ig-node">
+              <div class="ig-head">
+                <div>
+                  <div class="ig-title">IG: Provincie</div>
+                  <div class="ig-sub">small, med, embed</div>
+                </div>
+                <span id="badge-provincie" class="ig-badge">...</span>
+              </div>
+              <div class="load-bar-wrap"><div id="bar-provincie" class="load-bar"></div></div>
+              <div class="load-meta"><span id="util-provincie">Load: 0%</span></div>
+              <div class="slider-row">
+                <input id="slider-provincie" type="range" min="0" max="100" value="0"
+                       onchange="setLoad('provincie','prov-dc1', this.value)" />
+              </div>
+            </div>
+            <div class="column-footer">
+              <span>Column</span>
+              <button class="db-chip" onclick="openIgDb('provincie')" title="IG: Provincie local metadata DB (own jobs only)">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+                <span id="db-count-provincie">0</span>
+              </button>
+            </div>
+          </div>
+
+          <div id="col-ministerie" class="column-box">
+            <div class="column-footer">
+              <span>Column</span>
+              <button class="db-chip" onclick="openIgDb('ministerie')" title="IG: Ministerie local metadata DB (own jobs only)">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+                <span id="db-count-ministerie">0</span>
+              </button>
+            </div>
+            <div id="ig-ministerie" class="ig-node">
+              <div class="ig-head">
+                <div>
+                  <div class="ig-title">IG: Ministerie</div>
+                  <div class="ig-sub">small, med, embed</div>
+                </div>
+                <span id="badge-ministerie" class="ig-badge">...</span>
+              </div>
+              <div class="load-bar-wrap"><div id="bar-ministerie" class="load-bar"></div></div>
+              <div class="load-meta"><span id="util-ministerie">Load: 0%</span></div>
+              <div class="slider-row">
+                <input id="slider-ministerie" type="range" min="0" max="100" value="0"
+                       onchange="setLoad('ministerie','min-rc1', this.value)" />
+              </div>
+            </div>
+            <div class="column-footer">Column</div>
+          </div>
+
+          <div id="col-uitvoering" class="column-box">
+            <div class="column-footer">
+              <span>Column</span>
+              <button class="db-chip" onclick="openIgDb('uitvoering')" title="IG: Belastingdienst local metadata DB (own jobs only)">
+                <svg width="10" height="10" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M3 5v14c0 1.66 4.03 3 9 3s9-1.34 9-3V5"/><path d="M3 12c0 1.66 4.03 3 9 3s9-1.34 9-3"/></svg>
+                <span id="db-count-uitvoering">0</span>
+              </button>
+            </div>
+            <div id="ig-uitvoering" class="ig-node">
+              <div class="ig-head">
+                <div>
+                  <div class="ig-title">IG: Belastingdienst</div>
+                  <div class="ig-sub">small, med, large, embed</div>
+                </div>
+                <span id="badge-uitvoering" class="ig-badge">...</span>
+              </div>
+              <div class="load-bar-wrap"><div id="bar-uitvoering" class="load-bar"></div></div>
+              <div class="load-meta"><span id="util-uitvoering">Load: 0%</span></div>
+              <div class="slider-row">
+                <input id="slider-uitvoering" type="range" min="0" max="100" value="0"
+                       onchange="setLoad('uitvoering','uvo-rc1', this.value)" />
+              </div>
+            </div>
+            <div class="column-footer">Column</div>
+          </div>
+        </div>
+
+        <div class="fed-label">Federation</div>
+      </div>
+
+      <!-- OUTSIDE FEDERATION: Commercial Compute & Research Compute -->
+      <div class="outside-col">
+        <div class="outside-label">Outside Federation</div>
+
+        <div id="ext-eu-cloud" class="ext-node">
+          <div class="ig-head">
+            <div>
+              <div class="ext-title">Commercial Compute</div>
+              <div class="ig-sub">eu-cloud &bull; openbaar / intern</div>
+            </div>
+            <span id="badge-eu-cloud" class="ig-badge">...</span>
+          </div>
+          <div class="ext-tags">
+            <span class="ext-tag">EU</span>
+            <span class="ext-tag">ZDR</span>
+            <span class="ext-tag">No-Train</span>
+          </div>
+          <div class="load-bar-wrap"><div id="bar-eu-cloud" class="load-bar"></div></div>
+          <div class="load-meta"><span id="util-eu-cloud">Load: 0%</span></div>
+          <div class="slider-row">
+            <input id="slider-eu-cloud" type="range" min="0" max="100" value="0"
+                   onchange="setLoad('eu-cloud','eu-cloud', this.value)" />
+          </div>
+        </div>
+
+        <div id="ext-onderzoek-ai" class="ext-node">
+          <div class="ig-head">
+            <div>
+              <div class="ext-title">Research Compute</div>
+              <div class="ig-sub">onderzoek-ai &bull; batch only</div>
+            </div>
+            <span id="badge-onderzoek-ai" class="ig-badge">...</span>
+          </div>
+          <div class="ext-tags">
+            <span class="ext-tag">Night Window</span>
+            <span class="ext-tag">Low Cost</span>
+          </div>
+          <div class="load-bar-wrap"><div id="bar-onderzoek-ai" class="load-bar"></div></div>
+          <div class="load-meta"><span id="util-onderzoek-ai">Load: 0%</span></div>
+          <div class="slider-row">
+            <input id="slider-onderzoek-ai" type="range" min="0" max="100" value="0"
+                   onchange="setLoad('onderzoek-ai','onderzoek-ai', this.value)" />
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dual Legend -->
+    <div class="legend-grid">
+      <div class="legend-box">
+        <h3>Diagram Legend (Control vs. Data Plane)</h3>
+        <ul>
+          <li><strong>Q (Blue) / A(i) (Green):</strong> Metadata request to Broker 1 &amp; routing answer back to Origin IG.</li>
+          <li><strong>C (Purple) / A(b) (Teal):</strong> Escalation command from Broker 1 to Broker 2 &amp; outside route answer.</li>
+          <li><strong>I (Grey):</strong> Live capacity &amp; availability status (idle telemetry).</li>
+          <li><strong>Direct P2P (Dashed Black):</strong> Prompt sent directly IG &rarr; target (never touches Brokers).</li>
+        </ul>
+      </div>
+      <div class="legend-box">
+        <h3>Cost Function Attributes (Lowest Score Wins)</h3>
+        <ul>
+          <li><strong>Priority Tier:</strong> Strict order — <code>kritiek</code> (P1) &rarr; <code>interactief</code> (P2) &rarr; <code>batch</code> (P3).</li>
+          <li><strong>Server Load:</strong> Penalizes partners above 60% (hard receiving protection at 85%).</li>
+          <li><strong>Time / Delay:</strong> Expected wait + runtime compared to the tier's deadline.</li>
+          <li><strong>Tariff &amp; Sovereignty:</strong> GPU price + preference (gov <code>0.1</code> &lt; research <code>0.3</code> &lt; commercial <code>1.0</code>).</li>
+        </ul>
+      </div>
+    </div>
+  </section>
+
+  <!-- RIGHT: Scenarios, Collapsible Manual Form, Queue & Settlement, Audit Log -->
+  <div class="stack">
+    <section class="panel">
+      <h2>Run Scenarios</h2>
+      <div class="scenario-grid">
+        <button class="scenario-card" onclick="preset('local-first')">
+          <span class="sc-title">1. Local First (M1)</span>
+          <span class="sc-desc">Gemeente runs small <code>classificeren</code> locally — Broker 1 stays idle.</span>
+        </button>
+        <button class="scenario-card" onclick="preset('gemeente-fed')">
+          <span class="sc-title">2. Everyday Federation (M1)</span>
+          <span class="sc-desc">Gemeente lacks medium model &rarr; Broker 1 routes P2P inside federation.</span>
+        </button>
+        <button class="scenario-card" onclick="preset('legal-block')">
+          <span class="sc-title">3. Legal Boundary (Art. 67)</span>
+          <span class="sc-desc">Belastingdienst overflows with <code>bijzonder</code> — blocked inside Column (403).</span>
+        </button>
+        <button class="scenario-card" onclick="preset('kritiek')">
+          <span class="sc-title">4. Emergency Enforcement</span>
+          <span class="sc-desc">Belastingdienst at 95%; Provincie <code>kritiek</code> passes via solidarity reserve.</span>
+        </button>
+        <button class="scenario-card b2-card" onclick="preset('commercial-b2')">
+          <span class="sc-title">5. Commercial Overflow (Broker 2)</span>
+          <span class="sc-desc">All gov peers at 90%; Broker 1 sends <strong>C</strong> &rarr; Broker 2 routes <code>intern</code> to Commercial Compute.</span>
+        </button>
+        <button class="scenario-card b2-card" onclick="preset('research-b2')">
+          <span class="sc-title">6. Night Research Batch (Broker 2)</span>
+          <span class="sc-desc">Switches to <strong>02:00</strong> with busy gov peers; Broker 2 routes <code>openbaar</code> batch to Research Compute.</span>
+        </button>
+        <button class="scenario-card full-row" onclick="preset('queue-demo')">
+          <span class="sc-title">7. Priority Queue Sorting (P1 &rarr; P2 &rarr; P3)</span>
+          <span class="sc-desc">Queues batch, interactive, and critical metadata out of order; click <strong>Process Queued Jobs</strong> to execute in strict priority order.</span>
+        </button>
+      </div>
+
+      <details class="manual-widget">
+        <summary>Manual Request Configuration (Custom Test)</summary>
+        <div class="manual-body">
+          <div class="form-grid">
+            <label>Requesting Institution (IG)
+              <select id="f-org">
+                <option value="gemeenten">IG: Gemeente</option>
+                <option value="provincie">IG: Provincie</option>
+                <option value="ministerie">IG: Ministerie</option>
+                <option value="uitvoering">IG: Belastingdienst</option>
+              </select>
+            </label>
+            <label>Data Class
+              <select id="f-dc">
+                <option value="vertrouwelijk">vertrouwelijk (federation only)</option>
+                <option value="intern">intern (gov or EU commercial)</option>
+                <option value="openbaar">openbaar (anywhere)</option>
+                <option value="bijzonder">bijzonder (Column only — BLOCK)</option>
+                <option value="UNKNOWN">UNKNOWN (fail-closed test)</option>
+              </select>
+            </label>
+            <label>Priority Tier
+              <select id="f-tier">
+                <option value="interactief">interactief (P2)</option>
+                <option value="kritiek">kritiek (P1 — emergency)</option>
+                <option value="batch">batch (P3 — background)</option>
+              </select>
+            </label>
+            <label>Task (Required Model)
+              <select id="f-task">
+                <option value="chat">chat &rarr; medium model</option>
+                <option value="vertalen">vertalen &rarr; medium model</option>
+                <option value="classificeren">classificeren &rarr; small model</option>
+                <option value="samenvatten">samenvatten &rarr; small/medium</option>
+                <option value="zoeken">zoeken &rarr; embedding</option>
+                <option value="analyse">analyse &rarr; large model</option>
+              </select>
+            </label>
+            <label class="full-row">Prompt Payload (kept inside Origin Column — never sent to Brokers)
+              <input id="f-prompt" type="text" value="Vat dit bezwaarschrift samen." />
+            </label>
+            <button class="btn btn-primary" onclick="executeImmediate()">Plan A(i) &amp; Execute P2P</button>
+            <button class="btn btn-secondary" onclick="enqueueMetadataOnly()">Add Metadata to Queue</button>
+          </div>
+        </div>
+      </details>
+
+      <div id="action-toast" class="toast"></div>
+    </section>
+
+    <section class="panel">
+      <h2>
+        <span>Queue (Q) &amp; Settlement Ledger (M4)</span>
+        <span id="ledger-total" class="mono" style="color:#15803d; font-weight:700;">Total: EUR 0.0000</span>
+      </h2>
+      <div id="queue-list" class="mono" style="margin-bottom:7px;">Queue is empty.</div>
+      <table>
+        <thead>
+          <tr><th>Consumer &rarr; Provider</th><th>Jobs</th><th>Tokens</th><th>EUR</th></tr>
+        </thead>
+        <tbody id="ledger-body">
+          <tr><td colspan="4" style="color:#6b7280;">No settled transfers yet.</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="panel">
+   <h2>
+     <span>Auditable Routing Decisions (S1)</span>
+     <button id="explain-btn" class="btn btn-secondary" onclick="explainLastDecision()">Explain Last (GreenPT EU)</button>
+   </h2>
+   <div id="greenpt-box" style="display:none; margin-bottom:8px; padding:8px 10px; border-radius:7px; background:#ecfdf5; border:1px solid #6ee7b7; font-size:11.5px; line-height:1.4; color:#064e3b;"></div>
+   <div id="decision-log" class="log-list">
+     <div style="color:#6b7280; font-size:11.5px;">Run a scenario to inspect Broker 1 &amp; Broker 2 decisions.</div>
+   </div>
+ </section>
+  </div>
+</main>
+
+<div id="db-modal" class="modal-backdrop" onclick="if(event.target===this) closeIgDb()">
+  <div class="modal-card">
+    <div class="modal-head">
+      <strong id="db-modal-title">IG Local Metadata Database</strong>
+      <button class="btn btn-ghost" onclick="closeIgDb()">Close</button>
+    </div>
+    <div class="modal-body">
+      <div class="modal-note">
+        <strong>GDPR Art. 4(7), 5(2) &amp; 28:</strong> Stores content-free actuals (priority, type, time window, GPU-s, cost) <strong>strictly for jobs originating from this IG</strong>. Guest jobs executed for other institutions retain <strong>0 records</strong> here.
+      </div>
+      <table>
+        <thead>
+          <tr>
+            <th>ID</th>
+            <th>Priority &amp; Type</th>
+            <th>Outcome / Site</th>
+            <th>From &rarr; Till</th>
+            <th>Dur / GPU-s</th>
+            <th>Cost (EUR)</th>
+          </tr>
+        </thead>
+        <tbody id="db-modal-rows"></tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+
+<script>
+async function explainLastDecision() {
+  const box = document.getElementById("greenpt-box");
+  const btn = document.getElementById("explain-btn");
+  btn.disabled = true;
+  box.style.display = "block";
+  box.textContent = "Asking GreenPT (EU)...";
+  try {
+    const res = await fetch("/broker/explain", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ decision: lastDecisionForAI }),
+    });
+    const data = await res.json();
+    if (!res.ok) {
+      box.textContent = data.error || data?.error?.message || "Could not fetch explanation.";
+    } else {
+      const co2 = data.impact?.emissions_ug ? ` • ${Math.round(data.impact.emissions_ug)} µg CO₂e` : "";
+      box.innerHTML =
+        `<strong>GreenPT Audit (${data.model} • ${data.latency_ms}ms${co2}):</strong><br/>` +
+        data.explanation.replace(/\n/g, "<br/>");
+    }
+  } catch (e) {
+    box.textContent = "Request failed: " + e.message;
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+const ORG_SHORT = {
+  gemeenten: "Gemeente",
+  provincie: "Provincie",
+  ministerie: "Ministerie",
+  uitvoering: "Belastingdienst",
+  "eu-cloud": "Commercial Compute",
+  "onderzoek-ai": "Research Compute",
+};
+const ORG_SITE = {
+  gemeenten: "gem-shared",
+  provincie: "prov-dc1",
+  ministerie: "min-rc1",
+  uitvoering: "uvo-rc1",
+};
+const EXT_SITES = ["eu-cloud", "onderzoek-ai"];
+
+const localPromptVault = {};
+const localDecisions = [];
+let lastHighlight = null; // { originOrg, targetOrg, status, viaBroker2 }
+let lastState = null;
+let lastDecisionForAI = null;
+
+function showToast(msg, type = "info") {
+  const el = document.getElementById("action-toast");
+  el.textContent = msg;
+  el.className = "toast " + type;
+}
+
+function flashNode(id, cls) {
+  const el = document.getElementById(id);
+  if (!el) return;
+  el.classList.add(cls);
+  setTimeout(() => el.classList.remove(cls), 2300);
+}
+
+async function setLoad(org, siteId, pct) {
+  const util = Number(pct) / 100;
+  try {
+    const res = await fetch("/broker/admin/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ org, site_id: siteId, utilisation: util }),
+    });
+    if (!res.ok) throw new Error("HTTP " + res.status);
+    await refreshState();
+    lastDecisionForAI = ex || { origin_org: job.org, data_class: job.data_class, tier: job.tier, task: job.task, status: "BLOCKED", reason: data?.error?.message };
+  } catch (e) {
+    showToast(`Could not update ${ORG_SHORT[org] || siteId}: ${e.message}`, "err");
+  }
+}
+
+async function setHour(hour) {
+  await fetch("/broker/admin/hour", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ hour }),
+  });
+  showToast(
+    hour < 6 || hour >= 22
+      ? `Simulated clock set to ${String(hour).padStart(2, "0")}:00 (Night) — Research Compute window is now OPEN.`
+      : `Simulated clock set to ${String(hour).padStart(2, "0")}:00 (Day) — Research Compute is closed for daytime.`,
+    "info"
+  );
+  await refreshState();
+}
+
+function readForm(override = null) {
+  const org = override?.org || document.getElementById("f-org").value;
+  const dc = override?.dc || document.getElementById("f-dc").value;
+  const tier = override?.tier || document.getElementById("f-tier").value;
+  const task = override?.task || document.getElementById("f-task").value;
+  const prompt = override?.prompt || document.getElementById("f-prompt").value;
+  return { org, data_class: dc, tier, task, prompt, use_case: tier === "kritiek" ? "handhaving-chat" : null };
+}
+
+async function executeImmediate(override = null) {
+  const job = readForm(override);
+  try {
+    const res = await fetch("/ig/execute", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(job),
+    });
+    const data = await res.json();
+    const ex = data.executions && data.executions[0];
+
+    if (res.status === 200 && ex?.status === "EXECUTED_LOCAL") {
+      lastHighlight = { originOrg: ex.origin_org, targetOrg: null, status: "local", viaBroker2: false };
+      flashNode("col-" + ex.origin_org, "flash-winner");
+      localDecisions.push(ex);
+      document.getElementById("last-route-banner").textContent =
+        `Stayed Local: ${ORG_SHORT[ex.origin_org]} — Broker 1 idle`;
+      showToast(`LOCAL EXECUTION (${ex.workload_id}): Handled inside ${ORG_SHORT[ex.origin_org]} Column (${ex.model}) | EUR 0.0000`, "ok");
+    } else if (res.status === 200 && ex?.status === "EXECUTED_EXTERNAL") {
+      lastHighlight = { originOrg: ex.origin_org, targetOrg: ex.target_site, status: "external", viaBroker2: true };
+      flashNode("node-broker2", "flash-b2");
+      flashNode("ext-" + ex.target_site, "flash-winner");
+      document.getElementById("last-route-banner").textContent =
+        `Via Broker 2 (${ex.command_id || "C"}): ${ORG_SHORT[ex.origin_org]} ⇢ ${ORG_SHORT[ex.target_site]} (score ${ex.score})`;
+      showToast(
+        `BROKER 2 ESCALATION: B1 sent C → B2 returned A(b) → Direct P2P from ${ORG_SHORT[ex.origin_org]} to ${ORG_SHORT[ex.target_site]} | score ${ex.score} | EUR ${ex.charge_eur.toFixed(4)}`,
+        "ext"
+      );
+    } else if (res.status === 200 && ex?.status === "EXECUTED_P2P") {
+      lastHighlight = { originOrg: ex.origin_org, targetOrg: ex.target_org, status: "ok", viaBroker2: false };
+      flashNode("col-" + ex.target_org, "flash-winner");
+      document.getElementById("last-route-banner").textContent =
+        `Direct P2P: ${ORG_SHORT[ex.origin_org]} ⇢ ${ORG_SHORT[ex.target_org]} (A(i) score ${ex.score})`;
+      showToast(
+        `A(i) returned to ${ORG_SHORT[ex.origin_org]} → Direct P2P transfer to ${ORG_SHORT[ex.target_org]} (${ex.target_site}) | score ${ex.score} | EUR ${ex.charge_eur.toFixed(4)}`,
+        "ok"
+      );
+    } else if (res.status === 200 && ex) {
+      lastHighlight = { originOrg: job.org, targetOrg: null, status: "blocked", viaBroker2: false };
+      showToast(`No route available (${ex.status}): ${ex.reason || ""}`, "err");
+    } else {
+      lastHighlight = { originOrg: job.org, targetOrg: null, status: "blocked", viaBroker2: false };
+      flashNode("col-" + job.org, "flash-blocked");
+      document.getElementById("last-route-banner").textContent =
+        `Blocked inside ${ORG_SHORT[job.org]} Column (${res.status})`;
+      showToast(`Blocked (${res.status}): ${data?.error?.message || "Rejected by legal boundary"}`, "err");
+    }
+    await refreshState();
+  } catch (e) {
+    showToast("Execution failed: " + e.message, "err");
+  }
+}
+
+async function enqueueMetadataOnly(override = null) {
+  const job = readForm(override);
+  const metaOnly = {
+    org: job.org,
+    data_class: job.data_class,
+    tier: job.tier,
+    task: job.task,
+    tokens_in: Math.max(1, Math.floor((job.prompt || "").length / 4)),
+    max_tokens: 400,
+  };
+  if (job.use_case) metaOnly.use_case = job.use_case;
+
+  const res = await fetch("/broker/queue", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(metaOnly),
+  });
+  const data = await res.json();
+  if (res.status === 202) {
+    localPromptVault[data.workload_id] = { messages: [{ role: "user", content: job.prompt }], max_tokens: 400 };
+    lastHighlight = { originOrg: job.org, targetOrg: null, status: "queued", viaBroker2: false };
+    showToast(`Queued metadata ${data.workload_id} (${data.tier}/${data.data_class}) — prompt kept in Column.`, "info");
+  } else {
+    lastHighlight = { originOrg: job.org, targetOrg: null, status: "blocked", viaBroker2: false };
+    flashNode("col-" + job.org, "flash-blocked");
+    showToast(`Blocked (${res.status}): ${data?.error?.message || "Rejected"}`, "err");
+  }
+  await refreshState();
+}
+
+async function flushQueue() {
+  const flushRes = await fetch("/broker/flush", { method: "POST" });
+  const plan = await flushRes.json();
+  if (!plan.processed) {
+    showToast("Queue is empty — no pending jobs to route.", "info");
+    return;
+  }
+  const execRes = await fetch("/ig/execute_map", {
+    method: "POST",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ plan, local_payloads: localPromptVault }),
+  });
+  const out = await execRes.json();
+  const okExecs = (out.executions || []).filter(e => e.status === "EXECUTED_P2P" || e.status === "EXECUTED_EXTERNAL");
+  const totalEur = okExecs.reduce((acc, e) => acc + (e.charge_eur || 0), 0);
+
+  if (okExecs.length > 0) {
+    const first = okExecs[0];
+    const isExt = first.status === "EXECUTED_EXTERNAL";
+    lastHighlight = {
+      originOrg: first.origin_org,
+      targetOrg: isExt ? first.target_site : first.target_org,
+      status: isExt ? "external" : "ok",
+      viaBroker2: isExt,
+    };
+  }
+  showToast(
+    `Cycle #${plan.cycle}: Ordered [${plan.processing_order.join(" → ")}] → ${okExecs.length}/${plan.processed} executed P2P | EUR ${totalEur.toFixed(4)}`,
+    "ok"
+  );
+  await refreshState();
+}
+
+async function resetDemo() {
+  await fetch("/broker/reset", { method: "POST" });
+  for (const [org, site] of Object.entries(ORG_SITE)) {
+    await fetch("/broker/admin/load", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ org, site_id: site, utilisation: 0.0 }),
+    }).catch(() => {});
+  }
+  Object.keys(localPromptVault).forEach(k => delete localPromptVault[k]);
+  localDecisions.length = 0;
+  lastHighlight = null;
+  document.getElementById("last-route-banner").textContent = "Ready — choose a scenario";
+  showToast("Reset complete: queue cleared, ledger zeroed, clock at 10:00, all loads at 0%.", "info");
+  await refreshState();
+}
+
+async function preset(name) {
+  if (name === "local-first") {
+    await setLoad("gemeenten", "gem-shared", 0);
+    await executeImmediate({
+      org: "gemeenten", dc: "vertrouwelijk", tier: "interactief", task: "classificeren",
+      prompt: "Classificeer deze gemeentebrief lokaal."
+    });
+  } else if (name === "gemeente-fed") {
+    await setLoad("ministerie", "min-rc1", 0);
+    await setLoad("uitvoering", "uvo-rc1", 0);
+    await executeImmediate({
+      org: "gemeenten", dc: "vertrouwelijk", tier: "interactief", task: "chat",
+      prompt: "Vat dit vertrouwelijke gemeentedossier samen."
+    });
+  } else if (name === "legal-block") {
+    await setLoad("uitvoering", "uvo-rc1", 95);
+    await executeImmediate({
+      org: "uitvoering", dc: "bijzonder", tier: "interactief", task: "chat",
+      prompt: "Fiscaal dossier onder art. 67 AWR."
+    });
+  } else if (name === "kritiek") {
+    await setLoad("uitvoering", "uvo-rc1", 95);
+    await executeImmediate({
+      org: "provincie", dc: "vertrouwelijk", tier: "kritiek", task: "analyse",
+      prompt: "Spoedanalyse tijdens handhavingsactie."
+    });
+  } else if (name === "commercial-b2") {
+    await setHour(10);
+    await setLoad("ministerie", "min-rc1", 90);
+    await setLoad("uitvoering", "uvo-rc1", 90);
+    await setLoad("provincie", "prov-dc1", 90);
+    await setLoad("eu-cloud", "eu-cloud", 15);
+    await executeImmediate({
+      org: "gemeenten", dc: "intern", tier: "interactief", task: "chat",
+      prompt: "Interne beleidsnotitie tijdens landelijke piekbelasting."
+    });
+  } else if (name === "research-b2") {
+    await setHour(2);
+    await setLoad("ministerie", "min-rc1", 90);
+    await setLoad("uitvoering", "uvo-rc1", 90);
+    await setLoad("provincie", "prov-dc1", 90);
+    await setLoad("gemeenten", "gem-shared", 90);
+    await setLoad("onderzoek-ai", "onderzoek-ai", 10);
+    await executeImmediate({
+      org: "ministerie", dc: "openbaar", tier: "batch", task: "samenvatten",
+      prompt: "Nachtelijke batch-samenvatting van openbare archiefstukken."
+    });
+  } else if (name === "queue-demo") {
+    await setLoad("ministerie", "min-rc1", 0);
+    await setLoad("provincie", "prov-dc1", 0);
+    await enqueueMetadataOnly({ org: "uitvoering", dc: "intern", tier: "batch", task: "classificeren", prompt: "Archief classificeren" });
+    await enqueueMetadataOnly({ org: "uitvoering", dc: "vertrouwelijk", tier: "interactief", task: "chat", prompt: "Bezwaarschrift" });
+    await enqueueMetadataOnly({ org: "uitvoering", dc: "vertrouwelijk", tier: "kritiek", task: "chat", prompt: "Spoedmelding handhaving" });
+    showToast("Queued 3 jobs (batch → interactief → kritiek). Click 'Process Queued Jobs' inside Broker 1!", "info");
+  }
+}
+
+function drawArrows(st) {
+  const stage = document.getElementById("topo-stage");
+  const svg = document.getElementById("arrows-svg");
+  const sRect = stage.getBoundingClientRect();
+  if (!sRect.width || !sRect.height) return;
+
+  svg.setAttribute("viewBox", `0 0 ${sRect.width} ${sRect.height}`);
+
+  const rel = (el) => {
+    const r = el.getBoundingClientRect();
+    return {
+      x: r.left - sRect.left,
+      y: r.top - sRect.top,
+      w: r.width,
+      h: r.height,
+      cx: r.left - sRect.left + r.width / 2,
+      cy: r.top - sRect.top + r.height / 2,
+    };
+  };
+
+  const B1 = rel(document.getElementById("node-broker1"));
+  const B2 = rel(document.getElementById("node-broker2"));
+  const boxes = {
+    gemeenten: rel(document.getElementById("col-gemeenten")),
+    provincie: rel(document.getElementById("col-provincie")),
+    ministerie: rel(document.getElementById("col-ministerie")),
+    uitvoering: rel(document.getElementById("col-uitvoering")),
+    "eu-cloud": rel(document.getElementById("ext-eu-cloud")),
+    "onderzoek-ai": rel(document.getElementById("ext-onderzoek-ai")),
+  };
+  const bottomOffsets = { provincie: 0.20, ministerie: 0.50, uitvoering: 0.80 };
+
+  const defs = `
+    <defs>
+      <marker id="arr-idle" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#9ca3af"/>
+      </marker>
+      <marker id="arr-blue" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#1d4ed8"/>
+      </marker>
+      <marker id="arr-green" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#15803d"/>
+      </marker>
+      <marker id="arr-purple" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#7c3aed"/>
+      </marker>
+      <marker id="arr-teal" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#0f766e"/>
+      </marker>
+      <marker id="arr-p2p" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+        <path d="M 0 1 L 10 5 L 0 9 z" fill="#111827"/>
+      </marker>
+    </defs>`;
+
+  let lines = "";
+  const badge = (x, y, txt, color = "#111827", fill = "rgba(255,255,255,0.95)") => {
+    const bw = Math.max(20, txt.length * 6.8 + 10);
+    return `<rect x="${x - bw / 2}" y="${y - 9}" width="${bw}" height="18" rx="4" fill="${fill}" stroke="${color}" stroke-width="1.1"/>
+            <text x="${x}" y="${y + 3.5}" text-anchor="middle" font-size="10" font-weight="700" fill="${color}">${txt}</text>`;
+  };
+
+  // CASE 1: IDLE -> show subtle I telemetry arrows matching diagram
+  if (!lastHighlight) {
+    Object.entries(bottomOffsets).forEach(([org, bx]) => {
+      const C = boxes[org];
+      const online = st?.gateways?.[org]?.online !== false;
+      const x1 = C.cx, y1 = C.y - 2, x2 = B1.x + B1.w * bx, y2 = B1.y + B1.h + 4;
+      lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9ca3af" stroke-width="1.4" ${online ? "" : 'stroke-dasharray="5,5"'} marker-end="url(#arr-idle)"/>`;
+      lines += badge((x1 + x2) / 2, (y1 + y2) / 2, "I", "#6b7280");
+    });
+    const G = boxes.gemeenten;
+    lines += `<line x1="${G.x + G.w + 2}" y1="${G.cy}" x2="${B1.x - 4}" y2="${G.cy}" stroke="#9ca3af" stroke-width="1.4" marker-end="url(#arr-idle)"/>`;
+    lines += badge((G.x + G.w + B1.x) / 2, G.cy, "I", "#6b7280");
+
+    // External providers -> Broker 2 telemetry (I)
+    ["eu-cloud", "onderzoek-ai"].forEach((sid, idx) => {
+      const E = boxes[sid];
+      const avail = st?.external_sites?.[sid]?.available_now !== false;
+      const x1 = E.x - 2, y1 = E.cy;
+      const x2 = B2.x + B2.w + 4, y2 = B2.y + B2.h * (idx === 0 ? 0.35 : 0.72);
+      lines += `<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#9ca3af" stroke-width="1.4" ${avail ? "" : 'stroke-dasharray="5,5"'} marker-end="url(#arr-idle)"/>`;
+      lines += badge((x1 + x2) / 2, (y1 + y2) / 2, "I", "#6b7280");
+    });
+
+    svg.innerHTML = defs + lines;
+    return;
+  }
+
+  // CASE 2: BLOCKED -> zero arrows leaving Column
+  if (lastHighlight.status === "blocked") {
+    svg.innerHTML = defs;
+    return;
+  }
+
+  // CASE 2b: STAYED LOCAL -> badge on own Column, zero arrows
+  if (lastHighlight.status === "local") {
+    const own = boxes[lastHighlight.originOrg];
+    if (own) lines += badge(own.cx, own.y - 2, "LOCAL (Own Column — Brokers Idle)", "#0369a1", "#e0f2fe");
+    svg.innerHTML = defs + lines;
+    return;
+  }
+
+  // CASE 3: ACTIVE FLOW (Federation P2P or External via Broker 2)
+  const { originOrg, targetOrg, status, viaBroker2 } = lastHighlight;
+  const src = boxes[originOrg];
+  const showAnswer = status === "ok" || status === "external";
+
+  // 3a. Origin IG <-> Broker 1 (Q and A(i))
+  if (originOrg === "gemeenten") {
+    const x1 = src.x + src.w + 2, x2 = B1.x - 4;
+    const yQ = showAnswer ? src.cy - 15 : src.cy;
+    lines += `<line x1="${x1}" y1="${yQ}" x2="${x2}" y2="${yQ}" stroke="#1d4ed8" stroke-width="2.6" marker-end="url(#arr-blue)"/>`;
+    lines += badge((x1 + x2) / 2, yQ, "Q", "#1d4ed8");
+    if (showAnswer) {
+      const yA = src.cy + 15;
+      lines += `<line x1="${x2}" y1="${yA}" x2="${x1}" y2="${yA}" stroke="#15803d" stroke-width="2.6" marker-end="url(#arr-green)"/>`;
+      lines += badge((x1 + x2) / 2, yA, "A(i)", "#15803d");
+    }
+  } else if (src && bottomOffsets[originOrg] !== undefined) {
+    const x1 = src.cx, y1 = src.y - 2;
+    const x2 = B1.x + B1.w * bottomOffsets[originOrg], y2 = B1.y + B1.h + 4;
+    const dx = showAnswer ? 13 : 0;
+    lines += `<line x1="${x1 - dx}" y1="${y1}" x2="${x2 - dx}" y2="${y2}" stroke="#1d4ed8" stroke-width="2.6" marker-end="url(#arr-blue)"/>`;
+    lines += badge((x1 - dx) * 0.38 + (x2 - dx) * 0.62, y1 * 0.38 + y2 * 0.62, "Q", "#1d4ed8");
+    if (showAnswer) {
+      lines += `<line x1="${x2 + dx}" y1="${y2}" x2="${x1 + dx}" y2="${y1}" stroke="#15803d" stroke-width="2.6" marker-end="url(#arr-green)"/>`;
+      lines += badge((x1 + dx) * 0.38 + (x2 + dx) * 0.62, y1 * 0.38 + y2 * 0.62, "A(i)", "#15803d");
+    }
+  }
+
+  // 3b. Broker 1 <-> Broker 2 (Command C and Answer A(b)) ONLY when escalated to Broker 2
+  if (viaBroker2) {
+    const bx1 = B1.x + B1.w + 2, bx2 = B2.x - 4;
+    const yC = B1.cy - 15, yAb = B1.cy + 15;
+    lines += `<line x1="${bx1}" y1="${yC}" x2="${bx2}" y2="${yC}" stroke="#7c3aed" stroke-width="2.8" marker-end="url(#arr-purple)"/>`;
+    lines += badge((bx1 + bx2) / 2, yC, "C", "#7c3aed");
+    lines += `<line x1="${bx2}" y1="${yAb}" x2="${bx1}" y2="${yAb}" stroke="#0f766e" stroke-width="2.8" marker-end="url(#arr-teal)"/>`;
+    lines += badge((bx1 + bx2) / 2, yAb, "A(b)", "#0f766e");
+
+    // Highlight telemetry I from winning external provider -> Broker 2
+    if (targetOrg && boxes[targetOrg]) {
+      const E = boxes[targetOrg];
+      const ex1 = E.x - 2, ey1 = E.cy - 14;
+      const ex2 = B2.x + B2.w + 4, ey2 = B2.cy;
+      lines += `<line x1="${ex1}" y1="${ey1}" x2="${ex2}" y2="${ey2}" stroke="#0f766e" stroke-width="2.2" marker-end="url(#arr-teal)"/>`;
+      lines += badge((ex1 + ex2) / 2, (ey1 + ey2) / 2, "I", "#0f766e");
+    }
+  }
+
+  // 3c. Data Plane: Dashed Black Direct P2P Arrow (Origin IG -> Target)
+  if (showAnswer && originOrg && targetOrg && originOrg !== targetOrg && boxes[targetOrg]) {
+    const dst = boxes[targetOrg];
+    let sx, sy, ex, ey, cx, cy;
+    const isExtTarget = EXT_SITES.includes(targetOrg);
+
+    if (isExtTarget) {
+      // Crosses right through the red dashed Federation boundary to Commercial or Research Compute
+      sx = originOrg === "gemeenten" ? src.cx : src.x + src.w * 0.72;
+      sy = originOrg === "gemeenten" ? src.y + src.h + 2 : src.y - 2;
+      ex = dst.x - 4;
+      ey = dst.cy + 10;
+      cx = (sx + ex) / 2;
+      cy = (sy + ey) / 2 + (originOrg === "gemeenten" ? 38 : -44);
+    } else if (originOrg === "gemeenten") {
+      sx = src.cx; sy = src.y + src.h + 2;
+      ex = dst.cx; ey = dst.y - 4;
+      cx = (sx + ex) / 2 - 20; cy = (sy + ey) / 2 + 16;
+    } else if (targetOrg === "gemeenten") {
+      sx = src.cx - 24; sy = src.y - 2;
+      ex = dst.cx; ey = dst.y + dst.h + 4;
+      cx = (sx + ex) / 2 - 20; cy = (sy + ey) / 2 + 16;
+    } else {
+      const dir = dst.cx > src.cx ? 1 : -1;
+      sx = src.cx + dir * 26; sy = src.y - 2;
+      ex = dst.cx - dir * 26; ey = dst.y - 4;
+      cx = (sx + ex) / 2; cy = Math.min(sy, ey) - 34;
+    }
+
+    const mx = 0.25 * sx + 0.5 * cx + 0.25 * ex;
+    const my = 0.25 * sy + 0.5 * cy + 0.25 * ey;
+    const lbl = isExtTarget ? "Direct P2P (External)" : "Direct P2P (Data)";
+    lines += `<path d="M ${sx} ${sy} Q ${cx} ${cy} ${ex} ${ey}" fill="none" stroke="#111827" stroke-width="3" stroke-dasharray="7,5" class="p2p-dash" marker-end="url(#arr-p2p)"/>`;
+    lines += badge(mx, my, lbl, "#111827", isExtTarget ? "#f3e8ff" : "#fef9c3");
+  }
+
+  svg.innerHTML = defs + lines;
+}
+
+async function openIgDb(org) {
+  const res = await fetch(`/ig/db/${org}`);
+  const data = await res.json();
+  const rows = data.records || [];
+  document.getElementById("db-modal-title").textContent =
+    `IG: ${ORG_SHORT[org]} — Local Metadata DB (${rows.length} own record${rows.length === 1 ? "" : "s"})`;
+  document.getElementById("db-modal-rows").innerHTML = rows.length === 0
+    ? '<tr><td colspan="6" style="color:#6b7280;">No jobs originating from this IG yet (guest jobs processed for peers are never stored).</td></tr>'
+    : rows.slice().reverse().map(r => `<tr>
+        <td class="mono">${r.request_id}</td>
+        <td><strong>${r.priority}</strong> &bull; ${r.job_type}<br/><span class="mono">${r.data_class}</span></td>
+        <td>${r.outcome}<br/><span class="mono">${r.executed_at}</span></td>
+        <td class="mono">${r.from_time} &rarr; ${r.till_time}</td>
+        <td class="mono">${r.duration_s}s / ${r.gpu_s}s</td>
+        <td><strong>${Number(r.cost_eur).toFixed(4)}</strong></td>
+      </tr>`).join("");
+  document.getElementById("db-modal").classList.add("open");
+}
+function closeIgDb() {
+  document.getElementById("db-modal").classList.remove("open");
+}
+
+async function refreshState() {
+  try {
+    const res = await fetch("/broker/state");
+    const st = await res.json();
+    lastState = st;
+
+    const pill = document.getElementById("broker-conn-pill");
+    pill.textContent = "BROKERS ONLINE";
+    pill.className = "pill pill-live";
+
+    // Clock toggle sync
+    const hr = Math.round(st.hour ?? 10);
+    const isNight = hr < 6 || hr >= 22;
+    document.getElementById("clk-day").classList.toggle("active", !isNight);
+    document.getElementById("clk-night").classList.toggle("active", isNight);
+    document.getElementById("b2-clock-stat").textContent = `${String(hr).padStart(2, "0")}:00`;
+    document.getElementById("b2-cmd-stat").innerHTML = `Commands (C): <strong>${(st.broker2_commands || []).length}</strong>`;
+
+    // Federation IGs
+    for (const [org, siteId] of Object.entries(ORG_SITE)) {
+      const dbBadge = document.getElementById("db-count-" + org);
+      if (dbBadge && st.ig_db_counts) dbBadge.textContent = st.ig_db_counts[org] ?? 0;
+      const info = st.gateways[org];
+      const node = document.getElementById("ig-" + org);
+      const badgeEl = document.getElementById("badge-" + org);
+      const bar = document.getElementById("bar-" + org);
+      const utilTxt = document.getElementById("util-" + org);
+      const slider = document.getElementById("slider-" + org);
+
+      if (!info || !info.online) {
+        node.classList.add("offline");
+        badgeEl.textContent = "OFFLINE";
+        utilTxt.textContent = "Load: --";
+        bar.style.width = "0%";
+      } else {
+        node.classList.remove("offline");
+        badgeEl.textContent = "ONLINE";
+        const pct = Math.round(((info.sites[siteId]?.utilisation) || 0) * 100);
+        utilTxt.textContent = `Load: ${pct}%`;
+        bar.style.width = Math.min(100, pct) + "%";
+        bar.style.background = pct >= 85 ? "var(--danger)" : pct >= 60 ? "var(--warn)" : "var(--ok)";
+        if (document.activeElement !== slider) slider.value = Math.min(100, pct);
+      }
+    }
+
+    // External Compute Providers (Commercial & Research)
+    EXT_SITES.forEach(sid => {
+      const info = st.external_sites?.[sid];
+      const node = document.getElementById("ext-" + sid);
+      const badgeEl = document.getElementById("badge-" + sid);
+      const bar = document.getElementById("bar-" + sid);
+      const utilTxt = document.getElementById("util-" + sid);
+      const slider = document.getElementById("slider-" + sid);
+      if (!info) return;
+
+      const pct = Math.round((info.utilisation || 0) * 100);
+      if (!info.available_now) {
+        node.classList.add("closed");
+        badgeEl.textContent = "NIGHT ONLY";
+        badgeEl.style.background = "#6b7280";
+        utilTxt.textContent = "Closed (Day)";
+        bar.style.width = "0%";
+      } else {
+        node.classList.remove("closed");
+        badgeEl.textContent = "OPEN";
+        badgeEl.style.background = "#0f766e";
+        utilTxt.textContent = `Load: ${pct}%`;
+        bar.style.width = Math.min(100, pct) + "%";
+        bar.style.background = pct >= 85 ? "var(--danger)" : pct >= 60 ? "var(--warn)" : "#0f766e";
+      }
+      if (document.activeElement !== slider) slider.value = Math.min(100, pct);
+    });
+
+    // Broker 1 stats
+    const q = st.pending_queue || [];
+    const b1Pill = document.getElementById("b1-state-pill");
+    b1Pill.textContent = q.length > 0 ? `${q.length} QUEUED` : "IDLE";
+    b1Pill.className = "pill " + (q.length > 0 ? "pill-sim" : "pill-live");
+    document.getElementById("b1-queue-stat").innerHTML = `Queue: <strong>${q.length}</strong>`;
+    document.getElementById("b1-cycle-stat").innerHTML = `EUR <strong>${(st.total_eur || 0).toFixed(4)}</strong>`;
+
+    document.getElementById("queue-list").textContent = q.length === 0
+      ? "Queue is empty."
+      : "Waiting metadata: " + q.map(j => `${j.workload_id} (${ORG_SHORT[j.org]}: ${j.tier}/${j.task})`).join(" • ");
+
+    // Settlement ledger
+    document.getElementById("ledger-total").textContent = `Total: EUR ${(st.total_eur || 0).toFixed(4)}`;
+    const routes = Object.entries(st.ledger || {});
+    document.getElementById("ledger-body").innerHTML = routes.length === 0
+      ? '<tr><td colspan="4" style="color:#6b7280;">No settled transfers yet.</td></tr>'
+      : routes.map(([route, v]) => {
+          const clean = route
+            .replace("gemeenten", "Gemeente")
+            .replace("provincie", "Provincie")
+            .replace("ministerie", "Ministerie")
+            .replace("uitvoering", "Belastingdienst")
+            .replace("eu-cloud", "Commercial Compute (eu-cloud)")
+            .replace("onderzoek-ai", "Research Compute (onderzoek-ai)");
+          return `<tr><td>${clean}</td><td>${v.jobs}</td><td>${v.tokens}</td><td><strong>${v.eur.toFixed(4)}</strong></td></tr>`;
+        }).join("");
+
+    // Auditable decision log
+    const items = [];
+    localDecisions.forEach(loc => {
+      items.push(`<div class="log-item local">
+        <strong>${loc.workload_id}: Stayed Local inside ${ORG_SHORT[loc.origin_org]} Column</strong> (${loc.tier} &bull; ${loc.task})<br/>
+        <span class="mono">Brokers idle &bull; EUR 0.0000 &bull; ${loc.reason}</span>
+      </div>`);
+    });
+    (st.blocked_at_intake || []).forEach(b => {
+      items.push(`<div class="log-item blocked">
+        <strong>Blocked inside ${ORG_SHORT[b.org] || b.org} Column</strong> (<code>${b.data_class}</code>)<br/>
+        <span>${b.reason}</span>
+      </div>`);
+    });
+    (st.recent_decisions || []).forEach(rec => {
+      const a = rec.allocation, d = rec.dispatch;
+      const sb = d.score_breakdown || {};
+      if (d.dispatch_status === "DISPATCHED_EXTERNAL") {
+        items.push(`<div class="log-item external">
+          <strong>${a.workload_id}: ${ORG_SHORT[a.org]} &rarr; ${ORG_SHORT[d.site]} (via Broker 2)</strong>
+          (${a.tier} &bull; ${a.data_class} &bull; ${a.task})<br/>
+          <span class="mono">A(b) Score ${d.score} [time=${sb.time}, load=${sb.load}, money=${sb.money}, sov=${sb.sovereignty}] &bull; EUR ${(d.estimated_charge_eur || 0).toFixed(4)}</span>
+        </div>`);
+      } else if (d.dispatch_status === "DISPATCHED_P2P" || d.dispatch_status === "DISPATCHED") {
+        items.push(`<div class="log-item dispatched">
+          <strong>${a.workload_id}: ${ORG_SHORT[a.org]} &rarr; ${ORG_SHORT[d.owner_org]} (Direct P2P)</strong>
+          (${a.tier} &bull; ${a.data_class} &bull; ${a.task})<br/>
+          <span class="mono">A(i) Score ${d.score} [time=${sb.time}, load=${sb.load}, money=${sb.money}, sov=${sb.sovereignty}] &bull; EUR ${(d.estimated_charge_eur || 0).toFixed(4)}</span>
+        </div>`);
+      } else {
+        items.push(`<div class="log-item deferred">
+          <strong>${a.workload_id}: ${ORG_SHORT[a.org]} — ${d.dispatch_status}</strong><br/>
+          <span>${a.reason || d.reason || ""}</span>
+        </div>`);
+      }
+    });
+    document.getElementById("decision-log").innerHTML = items.length
+      ? items.reverse().join("")
+      : '<div style="color:#6b7280; font-size:11.5px;">Run a scenario to inspect Broker 1 &amp; Broker 2 decisions.</div>';
+
+    requestAnimationFrame(() => drawArrows(lastState));
+  } catch (e) {
+    const pill = document.getElementById("broker-conn-pill");
+    pill.textContent = "BROKERS OFFLINE";
+    pill.className = "pill pill-off";
+  }
+}
+
+new ResizeObserver(() => drawArrows(lastState)).observe(document.getElementById("topo-stage"));
+refreshState();
+setInterval(refreshState, 2000);
+</script>
+</body>
+</html>

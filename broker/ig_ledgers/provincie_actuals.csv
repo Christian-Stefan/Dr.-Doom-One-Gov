@@ -1,0 +1,1 @@
+request_id,origin_org,priority,job_type,data_class,outcome,executed_at,from_time,till_time,duration_s,gpu_s,cost_eur,rule_applied

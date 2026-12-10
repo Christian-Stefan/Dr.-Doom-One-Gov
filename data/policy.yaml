@@ -1,0 +1,172 @@
+# Routing, priority and coordination rules for the fictitious network in network.yaml.
+#
+# This file IS the rule set: the starter router in tooling/ reads it and contains no other decision logic
+# than what is described in docs/routing-criteria.md. Change a value here and the outcome changes; the tests
+# in tooling/tests show which behaviour depends on which rule.
+#
+# The data classes below are a deliberate simplification for the hackathon. They are not an official
+# classification scheme; mapping them onto BIO2 / BBN levels, the AVG and fiscal secrecy is part of the
+# challenge.
+
+# Schema version of this policy ruleset; checked by the router/tooling for config compatibility.
+version: "0.1"
+
+# Capacity is planned and settled in blocks of this many seconds (15 minutes).
+# Interpretation: Discrete time-bucket size for capacity accounting, utilisation calculations, and settlement.
+# Tweak effect: Lowering makes capacity tracking finer-grained; raising smooths short demand spikes across a wider window.
+slot_seconds: 60
+
+# Relations between the requesting organisation and a site:
+#   eigen        a site of the requesting organisation itself
+#   federatie    a site of another member of the federation
+#   onderzoek    a shared research facility outside the federation
+#   commercieel  a commercial provider
+#
+# Interpretation (data_classes block): Hard eligibility filter applied BEFORE performance or cost optimisation.
+#   id                   Machine key referenced by incoming requests.
+#   label                Human-readable Dutch name used in logs and routing explanations.
+#   description          Normative scope of data permitted in this class (anchor for BIO2/BBN, AVG, fiscal secrecy mapping).
+#   allowed_relations    Whitelist of site relationship types permitted to process this class. Removing a relation
+#                        immediately blocks routing to those sites (e.g., removing 'federatie' forces local-only execution).
+#   commercial_requires  Compliance/contractual guarantees (e.g., eu_jurisdiction, zdr = Zero Data Retention,
+#                        no_training = prompts/outputs excluded from model training) that a 'commercieel' site must
+#                        advertise in network.yaml to qualify. Adding a tag disqualifies non-compliant commercial sites.
+data_classes:
+  - id: openbaar # (public)
+    label: Openbaar
+    description: Openbare informatie, bijvoorbeeld gepubliceerde stukken of publieksinformatie.
+    allowed_relations: [eigen, federatie, onderzoek, commercieel]
+    commercial_requires: [eu_jurisdiction, zdr]
+  - id: intern # (internal)
+    label: Intern
+    description: Niet-openbare werkinformatie zonder persoonsgegevens of bijzondere gevoeligheid.
+    allowed_relations: [eigen, federatie, onderzoek, commercieel] # their-own; # federation; # research; #c
+    commercial_requires: [eu_jurisdiction, zdr, no_training]
+  - id: vertrouwelijk # confidential 
+    label: Vertrouwelijk
+    description: Persoonsgegevens of vertrouwelijke dossiers. Alleen binnen de federatie van overheden.
+    allowed_relations: [eigen, federatie]
+    commercial_requires: []
+  - id: bijzonder # special (never leaves the org)
+    label: Bijzonder
+    description: >-
+      Gegevens die de eigen kolom nooit verlaten, bijvoorbeeld gegevens onder fiscale geheimhouding of
+      bijzondere categorieen persoonsgegevens.
+    allowed_relations: [eigen]
+    commercial_requires: []
+
+# Service tiers. Lower priority number = served first when capacity is scarce.
+#   objective          time: minimise delay; cost: cheapest option that meets max_delay_s
+#   max_delay_s        the norm for this tier (delay beyond the 15-minute block in which work arrives)
+#   price_multiplier   applied to the provider tariff in settlement
+#   receiving_reserve_share  share of every site's capacity that other members may use for this tier,
+#                      even when that site is busy (a "solidarity reserve"); 0 = no reserve
+#
+# Interpretation (tiers block): SLA, queueing priority, and economic settlement weights per urgency class.
+#   id                       Machine key attached to incoming requests.
+#   label / description      Human-readable SLA name and operational use-case definition.
+#   priority                 Contention/queueing rank (1 = served first, 3 = served last when slots are scarce).
+#   objective                Selection criterion among eligible sites: 'time' picks fastest completion; 'cost' picks lowest tariff within max_delay_s.
+#   max_delay_s              Hard latency/queueing SLA ceiling (seconds). Lowering disqualifies slower/congested sites; raising allows cheaper/deferred routing.
+#   price_multiplier         Tariff multiplier in settlement (>1.0 = urgency surcharge; <1.0 = deferrable discount).
+#   receiving_reserve_share  Protected cross-org capacity carve-out (0.0-1.0). Overrides normal site saturation for incoming peer requests of this tier.
+tiers:
+  - id: kritiek
+    label: Kritiek
+    description: Tijdkritisch, bijvoorbeeld handhaving tijdens een lopende actie.
+    priority: 1
+    objective: time
+    max_delay_s: 5
+    price_multiplier: 1.5
+    receiving_reserve_share: 0.10
+  - id: interactief
+    label: Interactief
+    description: Een medewerker wacht op het antwoord, bijvoorbeeld een assistent of zoekfunctie.
+    priority: 2
+    objective: time
+    max_delay_s: 60
+    price_multiplier: 1.0
+    receiving_reserve_share: 0.0
+  - id: batch
+    label: Batch
+    description: Kan wachten, bijvoorbeeld een nachtelijke classificatie van een documentarchief.
+    priority: 3
+    objective: cost
+    max_delay_s: 28800
+    price_multiplier: 0.6
+    receiving_reserve_share: 0.0
+
+# Which model class fits a task. The first matching rule wins.
+#
+# Interpretation (task_models block): Ordered capability-matching table evaluated top-to-bottom.
+#   task                      Workload intent identifier on the incoming request.
+#   max_tokens_in_per_request Optional input-length gate. Because rules are first-match, short 'samenvatten' jobs
+#                             (<= 8000 tokens) match 'klein' first, while longer ones fall through to 'middel'.
+#   model_class               Required model capability tier ('embedding', 'klein', 'middel', 'groot'); filters out sites lacking this class.
+task_models:
+  - task: zoeken # search
+    model_class: embedding # smallest model
+  - task: classificeren # classification
+    model_class: klein # small
+  - task: samenvatten # summarize
+    max_tokens_in_per_request: 8000
+    model_class: klein # small
+  - task: samenvatten 
+    model_class: middel
+  - task: chat 
+    model_class: middel
+  - task: vertalen # translate
+    model_class: middel
+  - task: analyse 
+    model_class: groot
+
+# Coordination rules, after FAIR-Compute (arXiv 2607.28290): unmanaged federation can concentrate load
+# on the receiving system. mode "naive" ignores the three rules below, mode "coordinated" applies them.
+coordination:
+  # Master coordination switch:
+  #   "coordinated" = enforces min_gain, receiving_protection, and switching_toll to prevent herd-effect overload on fast peers.
+  #   "naive"       = disables those three guardrails and routes greedily to the best eligible site.
+  mode: coordinated
+
+  # Home-bias tie-breaker:
+  #   true  = keep requests on the requesting org's own site ('eigen') unless a remote site beats local execution by at least min_gain.
+  #   false = allow remote offloading even when improvements are marginal.
+  prefer_local: true
+
+  # Minimum improvement threshold required before offloading a request away from 'eigen' (anti-flapping hysteresis):
+  min_gain:
+    # Absolute time savings floor (seconds): remote candidate (including switching_toll) must beat local by at least this many seconds.
+    # Tweak effect: Raising keeps more jobs local; lowering triggers offloading for smaller absolute speedups.
+    seconds: 30
+    # Relative speedup floor (0.0-1.0): remote candidate must improve total time by at least this fraction (0.20 = 20% faster).
+    # Tweak effect: Raising makes offloading stricter on long-running jobs; lowering permits offloading on smaller percentage gains.
+    ratio: 0.20
+
+  # Congestion guardrail protecting receiving sites from saturation by incoming federated traffic:
+  receiving_protection:
+    # Utilisation cap (0.0-1.0): stops routing standard federated requests to a site once its load reaches this fraction (0.95 = 95%),
+    # excluding any tier 'receiving_reserve_share'.
+    # Tweak effect: Lowering (e.g., 0.95 -> 0.70) sheds federated load earlier to protect host headroom and spread traffic across peers;
+    # raising toward 1.0 packs sites tighter at the risk of queueing spikes.
+    max_utilisation: 0.95
+
+  # Routing friction penalty added to non-local candidates to model network latency, gateway hops, and context transfer:
+  switching_toll:
+    # Fixed per-request overhead (seconds) added to every remote candidate's predicted completion time.
+    # Tweak effect: Raising penalizes short/interactive offloads; lowering favors offloading small requests.
+    fixed_s: 5
+    # Proportional runtime overhead (fraction of inference duration, 0.10 = +10%) added to remote execution time.
+    # Tweak effect: Raising penalizes heavy/long-running offloads; lowering makes offloading large jobs easier.
+    runtime_fraction: 0.10
+
+  # Backpressure policy when all eligible sites are saturated or blocked by max_utilisation:
+  #   true  = queue/defer the request to a subsequent slot (within tier max_delay_s) instead of dropping it.
+  #   false = reject/fail the request immediately when no eligible capacity is available in the current slot.
+  defer_when_no_capacity: true
+
+# Economic clearing configuration for cross-organisation usage:
+settlement:
+  # Accounting method: 'fixed_tariff' multiplies the provider's published base tariff by the request tier's price_multiplier.
+  pricing: fixed_tariff
+  # Ledger unit of account (simulated/fictitious euros for hackathon settlement calculations).
+  currency: EUR (fictief)
